@@ -1,0 +1,61 @@
+{
+  "info": {
+    "name": "SmartInvoice Pro — End-to-end",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base", "value": "http://localhost:8000/api/v1" },
+    { "key": "access_token", "value": "" },
+    { "key": "refresh_token", "value": "" },
+    { "key": "quotation_id", "value": "" },
+    { "key": "invoice_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Register tenant",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "const j = pm.response.json();",
+        "pm.collectionVariables.set('access_token',  j.tokens.access_token);",
+        "pm.collectionVariables.set('refresh_token', j.tokens.refresh_token);",
+        "pm.test('201', () => pm.response.to.have.status(201));"
+      ] }}],
+      "request": {
+        "method": "POST", "url": "{{base}}/auth/register",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"company_name\":\"Acme\",\n  \"name\":\"Test\",\n  \"email\":\"{{$randomEmail}}\",\n  \"password\":\"Secret#123\",\n  \"mobile\":\"+919999999999\"\n}" }
+      }
+    },
+    {
+      "name": "2. Create client",
+      "request": {
+        "method": "POST", "url": "{{base}}/clients",
+        "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\":\"Beta Co\",\n  \"email\":\"beta@x.in\",\n  \"mobile\":\"+919900112233\",\n  \"gstin\":\"29ABCDE1234F2Z5\"\n}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('client_id', pm.response.json()._id);","pm.test('201', () => pm.response.to.have.status(201));"]}}]
+    },
+    {
+      "name": "3. Create quotation",
+      "request": {
+        "method": "POST", "url": "{{base}}/quotations",
+        "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"client_id\":\"{{client_id}}\",\n  \"with_gst\":true,\n  \"items\":[ { \"name\":\"Widget\",\"qty\":2,\"unit\":\"PCS\",\"price\":500,\"discount\":0,\"gst_rate\":18,\"hsn\":\"9988\" } ]\n}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.collectionVariables.set('quotation_id', pm.response.json()._id);","pm.test('201', () => pm.response.to.have.status(201));"]}}]
+    },
+    {
+      "name": "4. Approve quotation (triggers auto-invoice)",
+      "request": {
+        "method": "POST", "url": "{{base}}/quotations/{{quotation_id}}/approve",
+        "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"method\":\"portal\" }" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] }}]
+    },
+    {
+      "name": "5. Dashboard",
+      "request": { "method": "GET", "url": "{{base}}/dashboard",
+        "header": [{ "key": "Authorization", "value": "Bearer {{access_token}}" }] }
+    }
+  ]
+}

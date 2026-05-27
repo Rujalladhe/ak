@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: smartinvoice-api, labels: { app: smartinvoice-api } }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: smartinvoice-api } }
+  template:
+    metadata: { labels: { app: smartinvoice-api } }
+    spec:
+      containers:
+        - name: api
+          image: registry.example.com/smartinvoice/backend:latest
+          ports: [{ containerPort: 9000 }]
+          envFrom: [{ secretRef: { name: smartinvoice-env } }]
+          readinessProbe:
+            exec: { command: ["php","artisan","tinker","--execute=echo 'ok';"] }
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits:   { cpu: 1,    memory: 1Gi  }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: smartinvoice-api }
+spec:
+  selector: { app: smartinvoice-api }
+  ports: [{ port: 9000, targetPort: 9000 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: smartinvoice-api-hpa }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: smartinvoice-api }
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } }
